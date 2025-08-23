@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'fluid_edge.dart';
 
 class FluidClipper extends CustomClipper<Path> {
-  FluidEdge edge;
-  double margin;
+  final FluidEdge edge;
+  final double margin;
 
-  FluidClipper(this.edge, {this.margin = 0.0}) : super();
+  const FluidClipper(this.edge, {this.margin = 0.0});
 
   @override
   Path getClip(Size size) {

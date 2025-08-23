@@ -3,142 +3,184 @@ import 'package:flutter/material.dart';
 
 enum Side { left, top, right, bottom }
 
-
 class FluidEdge extends ChangeNotifier {
-  List<_FluidPoint> points = [];
-  Side side;
-  double edgeTension = 0.01;
-  double farEdgeTension = 0.0;
-  double touchTension = 0.1;
-  double pointTension = 0.25;
-  double damping = 0.9;
-  double maxTouchDistance = 0.15;
-  int lastT = 0;
+  final List<_FluidPoint> _points = [];
+  Side _side;
+  double _edgeTension = 0.01;
+  double _farEdgeTension = 0.0;
+  double _touchTension = 0.1;
+  double _pointTension = 0.25;
+  double _damping = 0.9;
+  double _maxTouchDistance = 0.15;
+  int _lastT = 0;
 
-  FractionalOffset? touchOffset;
+  FractionalOffset? _touchOffset;
 
-  FluidEdge({count = 10, this.side = Side.left}) {
+  // Getters for external access
+  Side get side => _side;
+  set side(Side value) => _side = value;
+  
+  double get edgeTension => _edgeTension;
+  set edgeTension(double value) => _edgeTension = value;
+  
+  double get farEdgeTension => _farEdgeTension;
+  set farEdgeTension(double value) => _farEdgeTension = value;
+
+  FluidEdge({int count = 10, Side side = Side.left}) : _side = side {
     for (int i = 0; i < count; i++) {
-      points.add(_FluidPoint(0.0, i / (count - 1)));
+      _points.add(_FluidPoint(0.0, i / (count - 1)));
     }
   }
 
   void reset() {
-    points.forEach((pt) => pt.x = pt.velX = pt.velY = 0.0);
+    for (final point in _points) {
+      point.x = 0.0;
+      point.velX = 0.0;
+      point.velY = 0.0;
+    }
   }
 
   void applyTouchOffset([Offset? offset, Size size = Size.zero]) {
     if (offset == null) {
-      touchOffset = null;
+      _touchOffset = null;
       return;
     }
+    
     final fraction = FractionalOffset.fromOffsetAndSize(offset, size);
-    if (side == Side.left) {
-      touchOffset = fraction;
-    } else if (side == Side.right) {
-      touchOffset = FractionalOffset(1.0 - fraction.dx, 1.0 - fraction.dy);
-    } else if (side == Side.top) {
-      touchOffset = FractionalOffset(fraction.dy, 1.0 - fraction.dx);
-    } else {
-      touchOffset = FractionalOffset(1.0 - fraction.dy, fraction.dx);
+    switch (_side) {
+      case Side.left:
+        _touchOffset = fraction;
+        break;
+      case Side.right:
+        _touchOffset = FractionalOffset(1.0 - fraction.dx, 1.0 - fraction.dy);
+        break;
+      case Side.top:
+        _touchOffset = FractionalOffset(fraction.dy, 1.0 - fraction.dx);
+        break;
+      case Side.bottom:
+        _touchOffset = FractionalOffset(1.0 - fraction.dy, fraction.dx);
+        break;
     }
   }
 
   Path buildPath(Size size, {double margin = 0.0}) {
-    if (points.isEmpty) {
+    if (_points.isEmpty) {
       return Path();
     }
 
-    Matrix4 mtx = _getTransform(size, margin);
+    final Matrix4 matrix = _getTransform(size, margin);
+    final Path path = Path();
+    final int pointsLength = _points.length;
+    
+    // Start point
+    Offset point = _FluidPoint(-margin, 1.0).toOffset(matrix);
+    path.moveTo(point.dx, point.dy);
 
-    Path path = Path();
-    int l = points.length;
-    Offset pt = _FluidPoint(-margin, 1.0).toOffset(mtx), pt1;
-    path.moveTo(pt.dx, pt.dy);
+    // Top edge
+    point = _FluidPoint(-margin, 0.0).toOffset(matrix);
+    path.lineTo(point.dx, point.dy);
 
-    pt = _FluidPoint(-margin, 0.0).toOffset(mtx);
-    path.lineTo(pt.dx, pt.dy);
+    // First fluid point
+    point = _points[0].toOffset(matrix);
+    path.lineTo(point.dx, point.dy);
 
-    pt = points[0].toOffset(mtx);
-    path.lineTo(pt.dx, pt.dy);
+    // Connect to second point with midpoint
+    Offset point1 = _points[1].toOffset(matrix);
+    path.lineTo(
+      point.dx + (point1.dx - point.dx) / 2,
+      point.dy + (point1.dy - point.dy) / 2,
+    );
 
-    pt1 = points[1].toOffset(mtx);
-    path.lineTo(pt.dx + (pt1.dx - pt.dx) / 2, pt.dy + (pt1.dy - pt.dy) / 2);
-
-    for (int i = 2; i < l; i++) {
-      pt = pt1;
-      pt1 = points[i].toOffset(mtx);
-      double midX = pt.dx + (pt1.dx - pt.dx) / 2;
-      double midY = pt.dy + (pt1.dy - pt.dy) / 2;
-      path.quadraticBezierTo(pt.dx, pt.dy, midX, midY);
+    // Connect remaining points with quadratic curves
+    for (int i = 2; i < pointsLength; i++) {
+      point = point1;
+      point1 = _points[i].toOffset(matrix);
+      final double midX = point.dx + (point1.dx - point.dx) / 2;
+      final double midY = point.dy + (point1.dy - point.dy) / 2;
+      path.quadraticBezierTo(point.dx, point.dy, midX, midY);
     }
 
-    path.lineTo(pt1.dx, pt1.dy);
+    // Close the path
+    path.lineTo(point1.dx, point1.dy);
     path.close();
 
     return path;
   }
 
   void tick(Duration duration) {
-    if (points.isEmpty) {
+    if (_points.isEmpty) {
       return;
     }
-    int l = points.length;
-    double t = min(1.5, (duration.inMilliseconds - lastT) / 1000 * 60);
-    lastT = duration.inMilliseconds;
-    double dampingT = pow(damping, t) as double;
+    
+    final int pointsLength = _points.length;
+    final double t = min(1.5, (duration.inMilliseconds - _lastT) / 1000 * 60);
+    _lastT = duration.inMilliseconds;
+    final double dampingT = pow(_damping, t) as double;
 
-    for (int i = 0; i < l; i++) {
-      _FluidPoint pt = points[i];
-      pt.velX -= pt.x * edgeTension * t;
-      pt.velX += (1.0 - pt.x) * farEdgeTension * t;
-      if (touchOffset != null) {
-        double ratio = max(0.0, 1.0 - (pt.y - touchOffset!.dy).abs() / maxTouchDistance);
-        pt.velX += (touchOffset!.dx - pt.x) * touchTension * ratio * t;
+    // Update velocities
+    for (int i = 0; i < pointsLength; i++) {
+      final _FluidPoint point = _points[i];
+      point.velX -= point.x * _edgeTension * t;
+      point.velX += (1.0 - point.x) * _farEdgeTension * t;
+      
+      if (_touchOffset != null) {
+        final double ratio = max(0.0, 1.0 - (point.y - _touchOffset!.dy).abs() / _maxTouchDistance);
+        point.velX += (_touchOffset!.dx - point.x) * _touchTension * ratio * t;
       }
+      
       if (i > 0) {
-        _addPointTension(pt, points[i - 1].x, t);
+        _addPointTension(point, _points[i - 1].x, t);
       }
-      if (i < l - 1) {
-        _addPointTension(pt, points[i + 1].x, t);
+      if (i < pointsLength - 1) {
+        _addPointTension(point, _points[i + 1].x, t);
       }
-      pt.velX *= dampingT;
+      
+      point.velX *= dampingT;
     }
 
-    for (int i = 0; i < l; i++) {
-      _FluidPoint pt = points[i];
-      pt.x += pt.velX * t;
+    // Update positions
+    for (final point in _points) {
+      point.x += point.velX * t;
     }
+    
     notifyListeners();
   }
 
   Matrix4 _getTransform(Size size, double margin) {
-    bool vertical = side == Side.top || side == Side.bottom;
-    double w = (vertical ? size.height : size.width) + margin * 2;
-    double h = (vertical ? size.width : size.height) + margin * 2;
+    final bool isVertical = _side == Side.top || _side == Side.bottom;
+    final double width = (isVertical ? size.height : size.width) + margin * 2;
+    final double height = (isVertical ? size.width : size.height) + margin * 2;
 
-    Matrix4 mtx = Matrix4.identity()
+    Matrix4 matrix = Matrix4.identity()
       ..translate(-margin, 0.0)
-      ..scale(w, h);
-    if (side == Side.top) {
-      mtx
-        ..rotateZ(pi / 2)
-        ..translate(0.0, -1.0);
-    } else if (side == Side.right) {
-      mtx
-        ..rotateZ(pi)
-        ..translate(-1.0, -1.0);
-    } else if (side == Side.bottom) {
-      mtx
-        ..rotateZ(pi * 3 / 2)
-        ..translate(-1.0, 0.0);
+      ..scale(width, height);
+      
+    switch (_side) {
+      case Side.top:
+        matrix
+          ..rotateZ(pi / 2)
+          ..translate(0.0, -1.0);
+        break;
+      case Side.right:
+        matrix
+          ..rotateZ(pi)
+          ..translate(-1.0, -1.0);
+        break;
+      case Side.bottom:
+        matrix
+          ..rotateZ(pi * 3 / 2)
+          ..translate(-1.0, 0.0);
+        break;
+      case Side.left:
+        // No transformation needed
+        break;
     }
 
-    return mtx;
+    return matrix;
   }
 
-  void _addPointTension(_FluidPoint pt0, double x, double t) {
-    pt0.velX += (x - pt0.x) * pointTension * t;
+  void _addPointTension(_FluidPoint point0, double x, double t) {
+    point0.velX += (x - point0.x) * _pointTension * t;
   }
 }
 
@@ -151,10 +193,10 @@ class _FluidPoint {
   _FluidPoint([this.x = 0.0, this.y = 0.0]);
 
   Offset toOffset([Matrix4? transform]) {
-    Offset o = Offset(x, y);
+    final Offset offset = Offset(x, y);
     if (transform == null) {
-      return o;
+      return offset;
     }
-    return MatrixUtils.transformPoint(transform, o);
+    return MatrixUtils.transformPoint(transform, offset);
   }
 }

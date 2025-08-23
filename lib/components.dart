@@ -10,22 +10,26 @@ class SunAndMoon extends StatefulWidget {
     super.key,
     this.isDragComplete = false,
     this.assetPaths = const [
-      'images/Sun-Yellow.png',
-      'images/Sun-Red.png',
-      'images/Moon-Crescent.png',
+      'images/Sun-Yellow.png',    // Keep existing name
+      'images/Sun-Red.png',       // Keep existing name
+      'images/Moon-Crescent.png', // Keep the moon
     ],
     required this.index,
   });
 
   @override
-  State<StatefulWidget> createState() => _SunAndMoonState();
+  State<SunAndMoon> createState() => _SunAndMoonState();
 }
 
-class _SunAndMoonState extends State<SunAndMoon>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _rotationAnimation;
-  int rotationRadius = 300;
+class _SunAndMoonState extends State<SunAndMoon> with SingleTickerProviderStateMixin {
+  late final AnimationController _animationController;
+  late final Animation<double> _rotationAnimation;
+  
+  static const int _rotationRadius = 300;
+  static const double _assetSize = 70.0;
+  static const Duration _animationDuration = Duration(milliseconds: 350);
+  static const Duration _opacityDuration = Duration(milliseconds: 300);
+  
   int _currentIndex = 0;
 
   @override
@@ -33,8 +37,8 @@ class _SunAndMoonState extends State<SunAndMoon>
     super.initState();
     _animationController = AnimationController.unbounded(vsync: this);
     _rotationAnimation = Tween<double>(
-      begin: 1,
-      end: 0,
+      begin: 1.0,
+      end: 0.0,
     ).animate(_animationController);
   }
 
@@ -46,16 +50,18 @@ class _SunAndMoonState extends State<SunAndMoon>
 
   @override
   Widget build(BuildContext context) {
-    bool isDragComplete = widget.isDragComplete ?? false;
+    final bool isDragComplete = widget.isDragComplete ?? false;
+    
     if (isDragComplete && widget.index != _currentIndex) {
       _currentIndex = widget.index;
-      double nextAnimState = widget.index / 3;
+      final double nextAnimState = widget.index / 3.0;
       _animationController.animateTo(
         nextAnimState,
-        duration: Duration(milliseconds: 350),
+        duration: _animationDuration,
         curve: Curves.easeOut,
       );
     }
+    
     return SizedBox(
       width: double.infinity,
       height: double.infinity,
@@ -71,21 +77,23 @@ class _SunAndMoonState extends State<SunAndMoon>
   }
 
   Widget _buildAssetWithDefaultAngle(int index, double degreeAngle) {
-    double radianAngle = degreeAngle / 180 * pi;
+    final double radianAngle = degreeAngle / 180 * pi;
+    final bool isCurrentIndex = index == _currentIndex % 3;
+    
     return AnimatedOpacity(
-      opacity: index == _currentIndex % 3 ? 1 : 0,
-      duration: Duration(milliseconds: 300),
+      opacity: isCurrentIndex ? 1.0 : 0.0,
+      duration: _opacityDuration,
       child: RotationTransition(
         turns: _rotationAnimation,
         child: Transform.translate(
           offset: Offset(
-            rotationRadius * cos(radianAngle),
-            rotationRadius * sin(radianAngle),
+            _rotationRadius * cos(radianAngle),
+            _rotationRadius * sin(radianAngle),
           ),
           child: Image.asset(
-            widget.assetPaths.elementAt(index),
-            width: 70,
-            height: 70,
+            widget.assetPaths[index],
+            width: _assetSize,
+            height: _assetSize,
           ),
         ),
       ),

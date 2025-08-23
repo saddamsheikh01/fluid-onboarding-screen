@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'fluid_card.dart';
 import 'fluid_carousel.dart';
+import 'constants/app_constants.dart';
 
-// NOTE: Agr apko ye onboarding screen use krni hain to ap nechy text ko change kr skty hain
 class Showcase extends StatefulWidget {
   const Showcase({super.key, required this.title});
 
@@ -13,30 +13,37 @@ class Showcase extends StatefulWidget {
 }
 
 class _ShowcaseState extends State<Showcase> {
+  static const List<Map<String, dynamic>> _onboardingData = [
+    {
+      'color': 'Red',
+      'altColor': AppConstants.redAltColor,
+      'title': 'Discover Your\nInner Peace',
+      'subtitle': 'Embark on a journey of mindfulness with guided meditation sessions designed to bring tranquility to your daily life.',
+    },
+    {
+      'color': 'Yellow',
+      'altColor': AppConstants.yellowAltColor,
+      'title': 'Enhance Your\nFocus & Clarity',
+      'subtitle': 'Boost productivity and mental clarity through scientifically-proven breathing techniques and concentration exercises.',
+    },
+    {
+      'color': 'Blue',
+      'altColor': AppConstants.blueAltColor,
+      'title': 'Rest & Recharge\nYour Mind',
+      'subtitle': 'Experience deep, restorative sleep with our collection of soothing sounds and calming bedtime stories.',
+    },
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: FluidCarousel(
-        children: <Widget>[
-          FluidCard(
-            color: 'Red',
-            altColor: Color(0xFF4259B2),
-            title: "Start Your Day \nwith Peaceful Mornings",
-            subtitle: "Wake up refreshed with calming nature-inspired sounds designed to ease you into the day.",
-          ),
-          FluidCard(
-            color: 'Yellow',
-            altColor: Color(0xFF904E93),
-            title: "Refresh Your Mind \nwith Guided Breathing",
-            subtitle: "Reduce stress and boost focus with science-backed breathing techniques at your fingertips.",
-          ),
-          FluidCard(
-            color: 'Blue',
-            altColor: Color(0xFFFFB138),
-            title: "Sleep Soundly \nwith Soothing Stories",
-            subtitle: "Drift into deep sleep with a collection of relaxing bedtime stories and mindfulness exercises.",
-          ),
-        ],
+        children: _onboardingData.map((data) => FluidCard(
+          color: data['color'] as String,
+          altColor: data['altColor'] as Color,
+          title: data['title'] as String,
+          subtitle: data['subtitle'] as String,
+        )).toList(),
       ),
     );
   }

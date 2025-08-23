@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
-import 'package:flutter/scheduler.dart';
 
 class FluidCard extends StatefulWidget {
   final String color;
@@ -11,7 +10,7 @@ class FluidCard extends StatefulWidget {
   const FluidCard({
     super.key,
     required this.color,
-    this.title = "",
+    required this.title,
     required this.subtitle,
     required this.altColor,
   });
@@ -20,89 +19,131 @@ class FluidCard extends StatefulWidget {
   State<FluidCard> createState() => _FluidCardState();
 }
 
-class _FluidCardState extends State<FluidCard> {
-  late Ticker _ticker;
+class _FluidCardState extends State<FluidCard> with TickerProviderStateMixin {
+  late final AnimationController _animationController;
+  late final Animation<double> _scaleXAnimation;
+  late final Animation<double> _scaleYAnimation;
+  late final Animation<double> _offsetYAnimation;
+
+  static const double _baseScale = 1.2;
+  static const double _scaleVariation = 0.05;
+  static const double _offsetVariation = 20.0;
+  static const double _animationDuration = 2000.0; // 2 seconds for full cycle
 
   @override
   void initState() {
-    _ticker = Ticker((d) {
-      setState(() {});
-    })..start();
     super.initState();
+    _animationController = AnimationController(
+      duration: Duration(milliseconds: _animationDuration.toInt()),
+      vsync: this,
+    )..repeat();
+
+    _scaleXAnimation = Tween<double>(
+      begin: _baseScale - _scaleVariation,
+      end: _baseScale + _scaleVariation,
+    ).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+
+    _scaleYAnimation = Tween<double>(
+      begin: _baseScale - _scaleVariation,
+      end: _baseScale + _scaleVariation,
+    ).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+
+    _offsetYAnimation = Tween<double>(
+      begin: 0.0,
+      end: _offsetVariation * 2,
+    ).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _animationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (_, constraints) {
-        var time = DateTime.now().millisecondsSinceEpoch / 2000;
-        var scaleX = 1.2 + sin(time) * .05;
-        var scaleY = 1.2 + cos(time) * .07;
-        var offsetY = 20 + cos(time) * 20;
-        final width = constraints.maxWidth;
-        final height = constraints.maxHeight;
+      builder: (context, constraints) {
         return Stack(
           alignment: Alignment.center,
           fit: StackFit.expand,
           children: <Widget>[
-            Transform.translate(
-              offset: Offset(
-                -(scaleX - 1) / 2 * width,
-                -(scaleY - 1) / 2 * height + offsetY,
-              ),
-              child: Transform(
-                transform: Matrix4.diagonal3Values(scaleX, scaleY, 1),
-                child: Image.asset(
-                  'images/Bg-${widget.color}.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            Container(
-              alignment: Alignment.center,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 75.0, bottom: 25.0),
-                child: Column(
-                  children: <Widget>[
-                    //Top Image
-                    Expanded(
-                      flex: 3,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                        child: Image.asset(
-                          'images/Illustration-${widget.color}.png',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-
-                    //Slider circles
-                    SizedBox(
-                      height: 14,
-                      child: Image.asset('images/Slider-${widget.color}.png'),
-                    ),
-
-                    //Bottom content
-                    Expanded(
-                      flex: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                        child: _buildBottomContent(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            _buildAnimatedBackground(constraints),
+            _buildContent(constraints),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildAnimatedBackground(BoxConstraints constraints) {
+    return AnimatedBuilder(
+      animation: _animationController,
+      builder: (context, child) {
+        final scaleX = _scaleXAnimation.value;
+        final scaleY = _scaleYAnimation.value;
+        final offsetY = _offsetYAnimation.value;
+
+        return Transform.translate(
+          offset: Offset(
+            -(scaleX - 1) / 2 * constraints.maxWidth,
+            -(scaleY - 1) / 2 * constraints.maxHeight + offsetY,
+          ),
+          child: Transform.scale(
+            scaleX: scaleX,
+            scaleY: scaleY,
+            child: Image.asset(
+              'images/Bg-${widget.color}.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(BoxConstraints constraints) {
+    return Container(
+      alignment: Alignment.center,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 75.0, bottom: 25.0),
+        child: Column(
+          children: <Widget>[
+            // Top Image
+            Expanded(
+              flex: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Image.asset(
+                  'images/Illustration-${widget.color}.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+
+            // Slider circles
+            SizedBox(
+              height: 14,
+              child: Image.asset('images/Slider-${widget.color}.png'),
+            ),
+
+            // Bottom content
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                child: _buildBottomContent(),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -114,7 +155,7 @@ class _FluidCardState extends State<FluidCard> {
         Text(
           widget.title,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             height: 1.2,
             fontSize: 30.0,
             fontFamily: 'MarcellusSC',
